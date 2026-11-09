@@ -1,11 +1,13 @@
-import "server-only";
-
 /**
  * Small fixed-window limiter, in process memory.
  *
  * Sufficient for a single-instance deployment and for keeping casual form abuse
  * out of the lead table. If the site is ever scaled horizontally this needs to
  * move to a shared store — it is isolated here so that is a one-file change.
+ *
+ * No `server-only` here on purpose: proxy.ts bundles separately from the app
+ * and imports this for the admin Basic gate, where the `server-only` resolution
+ * would throw.
  */
 
 interface Window {
