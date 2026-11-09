@@ -8,8 +8,9 @@ export const metadata: Metadata = {
 
 /**
  * The console. No marketing chrome, no animation, higher information density.
- * It is behind HTTP Basic auth (see src/middleware.ts) and excluded in
- * robots.txt, but the noindex above is the belt to that pair of braces.
+ * It is behind a signed session cookie with an HTTP Basic fallback (see
+ * src/proxy.ts, re-checked per route in src/lib/admin-guard.ts) and excluded
+ * in robots.txt, but the noindex above is the belt to that pair of braces.
  */
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (

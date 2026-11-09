@@ -3,20 +3,18 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD ?? "";
-
 export default function LoginPage() {
   const [password, setPassword] = useState("");
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const router = useRouter();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(false);
+    setError(null);
     setSubmitting(true);
 
-    const res = await fetch("/api/auth/login", {
+    const res = await fetch("/api/admin/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ password }),
@@ -24,10 +22,12 @@ export default function LoginPage() {
 
     if (res.ok) {
       router.replace("/admin/leads");
-    } else {
-      setSubmitting(false);
-      setError(true);
+      router.refresh();
+      return;
     }
+
+    setSubmitting(false);
+    setError(res.status === 429 ? "Too many attempts. Try again in a few minutes." : "Incorrect password. Please try again.");
   };
 
   return (
@@ -55,8 +55,8 @@ export default function LoginPage() {
               />
             </label>
             {error && (
-              <p className="mt-2 text-[0.75rem] text-crimson-600">
-                Incorrect password. Please try again.
+              <p className="mt-2 text-[0.75rem] text-crimson-600" role="alert">
+                {error}
               </p>
             )}
             <button

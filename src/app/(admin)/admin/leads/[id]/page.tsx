@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { leadStore } from "@/lib/leads/store";
+import { requireAdmin } from "@/lib/admin-guard";
 import { setLeadStatus, deleteLead } from "../actions";
 import { answerRows } from "@/lib/brief/labels";
 import { segmentById, isSegmentId } from "@/lib/segments";
@@ -17,6 +18,7 @@ const STATUSES = [
 ];
 
 export default async function AdminLeadPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireAdmin();
   const { id } = await params;
   const lead = await leadStore.get(id);
   if (!lead) notFound();
