@@ -105,7 +105,7 @@ export function Footer() {
                 Regulation Authority, and it does not carry on reserved legal activities.
               </p>
               <p>
-                Legal services <span className="text-gold">*</span> through regulated SRA firms.{" "}
+                All legal services are provided through regulated SRA firms.{" "}
                 <Link href="/legal/regulatory" className="underline hover:text-bone">
                   Regulatory information
                 </Link>

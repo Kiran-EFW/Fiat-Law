@@ -15,7 +15,7 @@ export default function RegulatoryPage() {
     <LegalLayout
       title="Regulatory information"
       lede="Two legal persons deliver the work described on this site, under two different regimes. This page sets out which is which, so that before you instruct anyone you can tell who is accountable, to whom, and with what insurance behind them."
-      updated="August 2026"
+      updated="November 2026"
       current="/legal/regulatory"
     >
       <h2>The two capacities</h2>
@@ -31,11 +31,10 @@ export default function RegulatoryPage() {
         Legal Services Act 2007, and it does not hold itself out as entitled to do so.
       </p>
       <p>
-        <strong>{firm.principal.name}</strong> is a solicitor of the Senior Courts of England and Wales, admitted on{" "}
-        {firm.principal.admitted}. Reserved and regulated legal work is carried out by him in that capacity,
-        practising through <strong>{firm.regulatedFirm.legalName}</strong>, a firm authorised and regulated by the
-        Solicitors Regulation Authority. That work is subject to that firm&rsquo;s authorisation and the SRA Standards
-        and Regulations.
+        <strong>{firm.principal.name}</strong> is a solicitor of the Senior Courts of England and Wales. Reserved and
+        regulated legal work is carried out by him in that capacity, practising through{" "}
+        <strong>{firm.regulatedFirm.legalName}</strong>, a firm authorised and regulated by the Solicitors Regulation
+        Authority. That work is subject to that firm&rsquo;s authorisation and the SRA Standards and Regulations.
       </p>
       <p>
         You can verify {firm.principal.name}&rsquo;s practising status, and the firm he practises through, on the
