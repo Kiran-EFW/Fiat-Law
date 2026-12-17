@@ -3,12 +3,20 @@
 import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { leadStore, type LeadStatus } from "@/lib/leads/store";
+import { leadStore, type LeadNote, type LeadStatus } from "@/lib/leads/store";
 import { requireAdmin } from "@/lib/admin-guard";
 import { ADMIN_COOKIE } from "@/lib/admin-session";
 import { audit } from "@/lib/admin-audit";
 
-const STATUSES: LeadStatus[] = ["new", "contacted", "proposal_sent", "instructed", "declined"];
+const STATUS_LABELS: Record<LeadStatus, string> = {
+  new: "New",
+  contacted: "Contacted",
+  proposal_sent: "Proposal sent",
+  instructed: "Instructed",
+  declined: "Declined",
+};
+
+const STATUSES = Object.keys(STATUS_LABELS) as LeadStatus[];
 
 export async function setLeadStatus(
   id: string,
@@ -20,11 +28,34 @@ export async function setLeadStatus(
   }
   try {
     await leadStore.setStatus(id, status);
+    await leadStore.addNote(id, `Status changed to ${STATUS_LABELS[status]}`, { kind: "status" }).catch((err) => {
+      console.error("[admin] could not log status note", err);
+    });
     revalidatePath("/admin/leads", "layout");
     return { ok: true, status };
   } catch (error) {
     console.error("[admin] setLeadStatus failed", error);
     return { ok: false, error: "Could not update status. Please try again." };
+  }
+}
+
+export async function addLeadNote(
+  leadId: string,
+  rawBody: string,
+): Promise<{ ok: true; note: LeadNote } | { ok: false; error: string }> {
+  await requireAdmin();
+  const body = rawBody.trim();
+  if (!leadId) return { ok: false, error: "Missing lead reference." };
+  if (!body) return { ok: false, error: "Please enter a note before saving." };
+  if (body.length > 5000) return { ok: false, error: "Note is too long (maximum 5,000 characters)." };
+
+  try {
+    const note = await leadStore.addNote(leadId, body, { kind: "note", author: "Janeevan" });
+    revalidatePath(`/admin/leads/${leadId}`);
+    return { ok: true, note };
+  } catch (error) {
+    console.error("[admin] addLeadNote failed", error);
+    return { ok: false, error: "Could not save note. Please try again." };
   }
 }
 

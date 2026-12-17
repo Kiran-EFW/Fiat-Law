@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { leadStore } from "@/lib/leads/store";
 import { requireAdmin } from "@/lib/admin-guard";
-import { LeadStatusControl, DeleteLeadControl } from "./LeadActions";
+import { LeadStatusControl, LeadNotesPanel, ExportLeadControls, DeleteLeadControl } from "./LeadActions";
 import { answerRows } from "@/lib/brief/labels";
 import { segmentById, isSegmentId } from "@/lib/segments";
 import { capacityLabel } from "@/config/firm";
@@ -15,12 +15,14 @@ export default async function AdminLeadPage({ params }: { params: Promise<{ id: 
   const lead = await leadStore.get(id);
   if (!lead) notFound();
 
+  const leadNotes = await leadStore.listNotes(lead.id);
   const rows = lead.answers ? answerRows(lead.answers) : [];
   const recommendation = lead.recommendation;
+  const markdownSummary = buildMatterMarkdown(lead, rows, leadNotes);
 
   return (
     <div className="mx-auto w-full max-w-[76rem] px-6 py-10">
-      <Link href="/admin/leads" className="text-[0.8125rem] text-stone-500 hover:text-crimson-600">
+      <Link href="/admin/leads" className="text-[0.8125rem] text-stone-500 hover:text-crimson-600 print:hidden">
         ← All leads
       </Link>
 
@@ -131,6 +133,9 @@ export default async function AdminLeadPage({ params }: { params: Promise<{ id: 
               </div>
             </section>
           ) : null}
+
+          {/* Internal notes & conversation log */}
+          <LeadNotesPanel leadId={lead.id} initialNotes={leadNotes} />
         </div>
 
         {/* Sidebar */}
@@ -171,7 +176,15 @@ export default async function AdminLeadPage({ params }: { params: Promise<{ id: 
             </dl>
           </section>
 
-          <section className="border-t border-stone-200 pt-6">
+          <section className="border-t border-stone-200 pt-6 print:hidden">
+            <h2 className="text-[0.6875rem] uppercase tracking-[0.12em] text-stone-400">Export matter file</h2>
+            <p className="mt-2 text-[0.75rem] leading-relaxed text-stone-500">
+              Save this lead, brief answers, and internal notes for your client or Taylor Rose file.
+            </p>
+            <ExportLeadControls leadId={lead.id} markdownSummary={markdownSummary} />
+          </section>
+
+          <section className="border-t border-stone-200 pt-6 print:hidden">
             <h2 className="text-[0.6875rem] uppercase tracking-[0.12em] text-stone-400">Erasure</h2>
             <p className="mt-2 text-[0.75rem] leading-relaxed text-stone-500">
               Deletes the record permanently. Use for a data subject erasure request, or when the retention period has
@@ -192,4 +205,57 @@ function Row({ label, value }: { label: string; value: string }) {
       <dd className="break-all text-right text-stone-700">{value}</dd>
     </div>
   );
+}
+
+function buildMatterMarkdown(
+  lead: Awaited<ReturnType<typeof leadStore.get>> & {},
+  rows: ReturnType<typeof answerRows>,
+  notes: Awaited<ReturnType<typeof leadStore.listNotes>>,
+): string {
+  const lines: string[] = [
+    `# Fiat Law — Matter Intake File (${lead.id})`,
+    "",
+    `- **Reference:** ${lead.id}`,
+    `- **Status:** ${lead.status}`,
+    `- **Priority:** ${lead.score}/100 (${lead.band})`,
+    `- **Type:** ${lead.kind === "brief" ? "UK Entry Brief" : "Contact Enquiry"}`,
+    `- **Received:** ${new Date(lead.createdAt).toLocaleString("en-GB", { timeZone: "Europe/London" })} UK`,
+    `- **Name:** ${[lead.name, lead.role].filter(Boolean).join(", ") || "—"}`,
+    `- **Company:** ${lead.company || "—"}`,
+    `- **Email:** ${lead.email || "—"}`,
+    `- **Telephone:** ${lead.phone || "—"}`,
+  ];
+
+  if (rows.length > 0) {
+    lines.push("", "## UK Entry Brief Answers", "");
+    for (const r of rows) lines.push(`- **${r.question}:** ${r.value}`);
+  }
+
+  if (lead.notes) {
+    lines.push("", "## Client Message", "", lead.notes);
+  }
+
+  if (lead.recommendation) {
+    lines.push(
+      "",
+      "## Indicative Position Shown to Client",
+      "",
+      `**${lead.recommendation.headline}**`,
+      "",
+      `- **Route:** ${lead.recommendation.route.name}`,
+      `- **Rationale:** ${lead.recommendation.route.why}`,
+    );
+  }
+
+  lines.push("", "## Internal Notes & Activity Log", "");
+  if (notes.length === 0) {
+    lines.push("_No internal notes recorded yet._");
+  } else {
+    for (const n of [...notes].reverse()) {
+      const ts = new Date(n.createdAt).toLocaleString("en-GB", { timeZone: "Europe/London" });
+      lines.push(`- **${ts} UK — ${n.kind === "status" ? "Status" : n.author}:** ${n.body}`);
+    }
+  }
+
+  return `${lines.join("\n")}\n`;
 }

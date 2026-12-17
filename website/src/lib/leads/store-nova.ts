@@ -21,7 +21,17 @@
 
 import "server-only";
 import { sql, exec } from "@/lib/leads/nova";
-import { PRIVACY_VERSION, toLead, newLeadId, type LeadRow, type LeadStore } from "@/lib/leads/store";
+import {
+  PRIVACY_VERSION,
+  toLead,
+  toLeadNote,
+  newLeadId,
+  newNoteId,
+  type LeadNote,
+  type LeadNoteRow,
+  type LeadRow,
+  type LeadStore,
+} from "@/lib/leads/store";
 
 const COLUMNS = `id, created_at, updated_at, kind, segment, answers, recommendation, score, band,
                  status, name, role, company, email, phone, notes, source, duration_ms,
@@ -158,5 +168,40 @@ export const novaLeadStore: LeadStore = {
       total += n;
     }
     return { total, byStatus };
+  },
+
+  async listNotes(leadId) {
+    const rows = await sql<LeadNoteRow>(
+      "SELECT id, lead_id, created_at, kind, author, body FROM lead_notes WHERE lead_id = $1 ORDER BY created_at DESC",
+      [leadId],
+    );
+    return rows.map(toLeadNote);
+  },
+
+  async addNote(leadId, body, opts = {}) {
+    const now = new Date().toISOString();
+    const id = newNoteId(now);
+    const kind = opts.kind ?? "note";
+    const author = opts.author ?? "Janeevan";
+    const rows = await sql<LeadNoteRow>(
+      `INSERT INTO lead_notes (id, lead_id, created_at, kind, author, body)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING id, lead_id, created_at, kind, author, body`,
+      [id, leadId, now, kind, author, body],
+    );
+    if (!rows.length) throw new Error(`Nova accepted note ${id} but returned no row`);
+    return toLeadNote(rows[0]);
+  },
+
+  async listAllNotes() {
+    const rows = await sql<LeadNoteRow>(
+      "SELECT id, lead_id, created_at, kind, author, body FROM lead_notes ORDER BY created_at ASC",
+    );
+    const grouped: Record<string, LeadNote[]> = {};
+    for (const row of rows) {
+      const note = toLeadNote(row);
+      (grouped[note.leadId] ??= []).push(note);
+    }
+    return grouped;
   },
 };

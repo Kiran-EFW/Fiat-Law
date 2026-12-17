@@ -44,6 +44,15 @@ const STATEMENTS = [
      customer_reminded_at TEXT
    )`,
   `ALTER TABLE leads ADD COLUMN IF NOT EXISTS customer_reminded_at TEXT`,
+  `CREATE TABLE IF NOT EXISTS lead_notes (
+     id         TEXT PRIMARY KEY,
+     lead_id    TEXT NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
+     created_at TEXT NOT NULL,
+     kind       TEXT NOT NULL DEFAULT 'note',
+     author     TEXT NOT NULL DEFAULT 'Janeevan',
+     body       TEXT NOT NULL
+   )`,
+  `CREATE INDEX IF NOT EXISTS idx_lead_notes_lead ON lead_notes (lead_id, created_at DESC)`,
   // The console's default view is "highest score first, then newest", and the
   // status and position filters are the only other access paths.
   `CREATE INDEX IF NOT EXISTS idx_leads_rank    ON leads (score DESC, created_at DESC)`,

@@ -40,10 +40,11 @@ const COLUMNS = [
   "utm_campaign",
   "seconds_on_brief",
   "notes",
+  "internal_notes",
 ];
 
 export async function GET() {
-  const leads = await leadStore.list({ limit: 5000 });
+  const [leads, allNotes] = await Promise.all([leadStore.list({ limit: 5000 }), leadStore.listAllNotes()]);
 
   const lines = [COLUMNS.join(",")];
   for (const lead of leads) {
@@ -78,6 +79,12 @@ export async function GET() {
         lead.source.utmCampaign ?? "",
         lead.durationMs ? Math.round(lead.durationMs / 1000) : "",
         lead.notes,
+        (allNotes[lead.id] ?? [])
+          .map(
+            (n) =>
+              `[${n.createdAt.slice(0, 16).replace("T", " ")} UTC · ${n.kind === "status" ? "Status" : n.author}] ${n.body}`,
+          )
+          .join("\n"),
       ]
         .map(cell)
         .join(","),
