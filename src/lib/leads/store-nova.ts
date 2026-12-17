@@ -25,7 +25,7 @@ import { PRIVACY_VERSION, toLead, newLeadId, type LeadRow, type LeadStore } from
 
 const COLUMNS = `id, created_at, updated_at, kind, segment, answers, recommendation, score, band,
                  status, name, role, company, email, phone, notes, source, duration_ms,
-                 marketing_consent, privacy_version`;
+                 marketing_consent, privacy_version, customer_reminded_at`;
 
 /**
  * One position in an INSERT: either a bound placeholder, or the NULL literal.
@@ -80,6 +80,7 @@ export const novaLeadStore: LeadStore = {
       optionalBigint(lead.durationMs ?? null),
       optional(lead.marketingConsent ?? false),
       optional(PRIVACY_VERSION),
+      NULL_SQL,
     ];
 
     // Number the placeholders in the order the params are pushed, so the two
@@ -134,6 +135,11 @@ export const novaLeadStore: LeadStore = {
       new Date().toISOString(),
       id,
     ]);
+  },
+
+  async markCustomerReminded(id) {
+    const now = new Date().toISOString();
+    await exec("UPDATE leads SET customer_reminded_at = $1, updated_at = $2 WHERE id = $3", [now, now, id]);
   },
 
   async remove(id) {

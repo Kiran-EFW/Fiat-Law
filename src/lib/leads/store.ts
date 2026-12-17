@@ -46,6 +46,7 @@ export interface Lead {
   durationMs: number | null;
   marketingConsent: boolean;
   privacyVersion: string;
+  customerRemindedAt: string | null;
 }
 
 export interface NewLead {
@@ -71,6 +72,7 @@ export interface LeadStore {
   list(opts?: { status?: LeadStatus; segment?: string; limit?: number }): Promise<Lead[]>;
   get(id: string): Promise<Lead | null>;
   setStatus(id: string, status: LeadStatus): Promise<void>;
+  markCustomerReminded(id: string): Promise<void>;
   remove(id: string): Promise<void>;
   count(): Promise<{ total: number; byStatus: Record<string, number> }>;
 }
@@ -106,6 +108,7 @@ export interface LeadRow {
   duration_ms: number | string | null;
   marketing_consent: number | boolean;
   privacy_version: string;
+  customer_reminded_at?: string | null;
 }
 
 /** Accepts a JSON string, an already-parsed object, or null. */
@@ -148,6 +151,7 @@ export function toLead(row: LeadRow): Lead {
     durationMs: num(row.duration_ms),
     marketingConsent: row.marketing_consent === 1 || row.marketing_consent === true,
     privacyVersion: row.privacy_version,
+    customerRemindedAt: row.customer_reminded_at ?? null,
   };
 }
 
@@ -199,6 +203,9 @@ export const leadStore: LeadStore = {
   },
   async setStatus(id, status) {
     return (await driver()).setStatus(id, status);
+  },
+  async markCustomerReminded(id) {
+    return (await driver()).markCustomerReminded(id);
   },
   async remove(id) {
     return (await driver()).remove(id);
