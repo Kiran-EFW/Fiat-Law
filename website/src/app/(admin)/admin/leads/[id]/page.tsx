@@ -2,20 +2,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { leadStore } from "@/lib/leads/store";
 import { requireAdmin } from "@/lib/admin-guard";
-import { setLeadStatus, deleteLead } from "../actions";
+import { LeadStatusControl, DeleteLeadControl } from "./LeadActions";
 import { answerRows } from "@/lib/brief/labels";
 import { segmentById, isSegmentId } from "@/lib/segments";
 import { capacityLabel } from "@/config/firm";
 
 export const dynamic = "force-dynamic";
-
-const STATUSES = [
-  { value: "new", label: "New" },
-  { value: "contacted", label: "Contacted" },
-  { value: "proposal_sent", label: "Proposal sent" },
-  { value: "instructed", label: "Instructed" },
-  { value: "declined", label: "Declined" },
-];
 
 export default async function AdminLeadPage({ params }: { params: Promise<{ id: string }> }) {
   await requireAdmin();
@@ -145,35 +137,7 @@ export default async function AdminLeadPage({ params }: { params: Promise<{ id: 
         <aside className="space-y-8 lg:sticky lg:top-8 lg:self-start">
           <section>
             <h2 className="text-[0.6875rem] uppercase tracking-[0.12em] text-stone-400">Status</h2>
-            <form action={setLeadStatus} className="mt-3 space-y-3">
-              <input type="hidden" name="id" value={lead.id} />
-              <label htmlFor="status" className="sr-only">
-                Status
-              </label>
-              {/* key: the select is uncontrolled, and React does not re-apply
-                  defaultValue when the option list is patched on re-render —
-                  after an update the control silently collapsed to the first
-                  option. Keying on the stored status remounts it instead. */}
-              <select
-                key={lead.status}
-                id="status"
-                name="status"
-                defaultValue={lead.status}
-                className="w-full border border-field bg-parchment px-3 py-2.5 text-[0.875rem] text-ink"
-              >
-                {STATUSES.map((s) => (
-                  <option key={s.value} value={s.value}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="submit"
-                className="w-full bg-ink px-4 py-2.5 text-[0.875rem] font-medium text-bone hover:bg-ink-soft"
-              >
-                Update
-              </button>
-            </form>
+            <LeadStatusControl id={lead.id} initialStatus={lead.status} />
           </section>
 
           <section className="border-t border-stone-200 pt-6">
@@ -213,15 +177,7 @@ export default async function AdminLeadPage({ params }: { params: Promise<{ id: 
               Deletes the record permanently. Use for a data subject erasure request, or when the retention period has
               run.
             </p>
-            <form action={deleteLead} className="mt-3">
-              <input type="hidden" name="id" value={lead.id} />
-              <button
-                type="submit"
-                className="w-full border border-crimson-600 px-4 py-2.5 text-[0.875rem] font-medium text-crimson-600 transition-colors hover:bg-crimson-600 hover:text-bone"
-              >
-                Delete this lead
-              </button>
-            </form>
+            <DeleteLeadControl id={lead.id} name={lead.name} />
           </section>
         </aside>
       </div>
