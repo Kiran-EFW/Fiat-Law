@@ -2,8 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import type { LeadStatus } from "@/lib/leads/store";
-import { setLeadStatus, deleteLead } from "../actions";
+import type { LeadNote, LeadStatus } from "@/lib/leads/store";
+import { setLeadStatus, addLeadNote, deleteLead } from "../actions";
 
 const STATUSES: { value: LeadStatus; label: string }[] = [
   { value: "new", label: "New" },
@@ -43,7 +43,7 @@ export function LeadStatusControl({ id, initialStatus }: { id: string; initialSt
   }
 
   return (
-    <form onSubmit={onSubmit} className="mt-3 space-y-3">
+    <form onSubmit={onSubmit} className="mt-3 space-y-3 print:hidden">
       <label htmlFor="status" className="sr-only">
         Status
       </label>
@@ -87,6 +87,154 @@ export function LeadStatusControl({ id, initialStatus }: { id: string; initialSt
   );
 }
 
+export function LeadNotesPanel({ leadId, initialNotes }: { leadId: string; initialNotes: LeadNote[] }) {
+  const router = useRouter();
+  const [notes, setNotes] = useState<LeadNote[]>(initialNotes);
+  const [draft, setDraft] = useState("");
+  const [feedback, setFeedback] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setFeedback(null);
+    const trimmed = draft.trim();
+    if (!trimmed) {
+      setFeedback({ kind: "error", text: "Please enter a note before saving." });
+      return;
+    }
+    startTransition(async () => {
+      const res = await addLeadNote(leadId, trimmed);
+      if (!res.ok) {
+        setFeedback({ kind: "error", text: res.error });
+        return;
+      }
+      setNotes((prev) => [res.note, ...prev]);
+      setDraft("");
+      setFeedback({ kind: "ok", text: "Note saved to timeline." });
+      router.refresh();
+    });
+  }
+
+  return (
+    <section>
+      <h2 className="text-[0.6875rem] uppercase tracking-[0.12em] text-stone-400">
+        Internal notes &amp; conversation log
+      </h2>
+
+      <form onSubmit={onSubmit} className="mt-4 space-y-3 print:hidden">
+        <label htmlFor="internal-note" className="sr-only">
+          Add an internal note
+        </label>
+        <textarea
+          id="internal-note"
+          rows={3}
+          value={draft}
+          disabled={isPending}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            if (feedback) setFeedback(null);
+          }}
+          placeholder="Log call summary, email reply, conflict check status, or next step…"
+          className="w-full resize-y border border-stone-300 bg-parchment px-4 py-3 text-[0.9375rem] leading-relaxed text-ink transition-colors focus:border-crimson-600 disabled:opacity-60"
+        />
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="submit"
+            disabled={isPending || !draft.trim()}
+            className="bg-ink px-5 py-2.5 text-[0.875rem] font-medium text-bone transition-colors hover:bg-ink-soft disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isPending ? "Saving…" : "Add note"}
+          </button>
+          {feedback ? (
+            <p
+              role={feedback.kind === "error" ? "alert" : "status"}
+              className={feedback.kind === "error" ? "text-[0.8125rem] text-crimson-700" : "text-[0.8125rem] text-stone-600"}
+            >
+              {feedback.text}
+            </p>
+          ) : null}
+        </div>
+      </form>
+
+      {notes.length === 0 ? (
+        <p className="mt-5 text-[0.875rem] text-stone-500">
+          No internal notes yet. Add call summaries, email notes, or conflict-check updates above.
+        </p>
+      ) : (
+        <ol className="mt-6 space-y-3">
+          {notes.map((n) => (
+            <li
+              key={n.id}
+              className={
+                n.kind === "status"
+                  ? "border-l-2 border-stone-300 bg-bone px-4 py-2.5 text-[0.8125rem] text-stone-600"
+                  : "border-l-2 border-crimson-600 bg-parchment px-5 py-4 text-[0.9375rem] text-ink"
+              }
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[0.75rem] text-stone-500">
+                <span className="font-medium text-stone-700">
+                  {n.kind === "status" ? "Status update" : n.author}
+                </span>
+                <time dateTime={n.createdAt}>
+                  {new Date(n.createdAt).toLocaleString("en-GB", {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    timeZone: "Europe/London",
+                  })}{" "}
+                  UK
+                </time>
+              </div>
+              <p className="mt-1.5 whitespace-pre-wrap leading-relaxed">{n.body}</p>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+export function ExportLeadControls({
+  leadId,
+  markdownSummary,
+}: {
+  leadId: string;
+  markdownSummary: string;
+}) {
+  function onDownloadMarkdown() {
+    const blob = new Blob([markdownSummary], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${leadId}-matter-file.md`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  return (
+    <div className="mt-3 space-y-2.5 print:hidden">
+      <button
+        type="button"
+        onClick={() => window.print()}
+        className="w-full border border-ink bg-bone px-4 py-2.5 text-[0.875rem] font-medium text-ink transition-colors hover:bg-ink hover:text-bone"
+      >
+        Print / Save as PDF
+      </button>
+      <button
+        type="button"
+        onClick={onDownloadMarkdown}
+        className="w-full border border-stone-300 bg-parchment px-4 py-2.5 text-[0.8125rem] font-medium text-stone-700 transition-colors hover:border-ink hover:text-ink"
+      >
+        Download matter file (.md)
+      </button>
+    </div>
+  );
+}
+
 export function DeleteLeadControl({ id, name }: { id: string; name: string }) {
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
@@ -108,7 +256,7 @@ export function DeleteLeadControl({ id, name }: { id: string; name: string }) {
 
   if (!confirming) {
     return (
-      <div className="mt-3">
+      <div className="mt-3 print:hidden">
         <button
           type="button"
           onClick={() => {
@@ -124,7 +272,11 @@ export function DeleteLeadControl({ id, name }: { id: string; name: string }) {
   }
 
   return (
-    <div className="mt-3 space-y-3 border border-crimson-600/40 bg-crimson-50 p-4" role="region" aria-label="Confirm deletion">
+    <div
+      className="mt-3 space-y-3 border border-crimson-600/40 bg-crimson-50 p-4 print:hidden"
+      role="region"
+      aria-label="Confirm deletion"
+    >
       <p className="text-[0.8125rem] leading-relaxed text-ink">
         Permanently delete <span className="font-mono font-medium">{id}</span>
         {name ? ` (${name})` : ""}? This cannot be undone.

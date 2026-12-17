@@ -9,7 +9,17 @@ import "server-only";
 import path from "node:path";
 import fs from "node:fs";
 import Database from "better-sqlite3";
-import { PRIVACY_VERSION, toLead, newLeadId, type LeadRow, type LeadStore } from "@/lib/leads/store";
+import {
+  PRIVACY_VERSION,
+  toLead,
+  toLeadNote,
+  newLeadId,
+  newNoteId,
+  type LeadNote,
+  type LeadNoteRow,
+  type LeadRow,
+  type LeadStore,
+} from "@/lib/leads/store";
 
 const DB_PATH = process.env.LEADS_DB_PATH ?? path.join(process.cwd(), "data", "leads.db");
 
@@ -47,6 +57,15 @@ function connect(): Database.Database {
     CREATE INDEX IF NOT EXISTS idx_leads_created ON leads (created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_leads_status  ON leads (status);
     CREATE INDEX IF NOT EXISTS idx_leads_segment ON leads (segment);
+    CREATE TABLE IF NOT EXISTS lead_notes (
+      id         TEXT PRIMARY KEY,
+      lead_id    TEXT NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL,
+      kind       TEXT NOT NULL DEFAULT 'note',
+      author     TEXT NOT NULL DEFAULT 'Janeevan',
+      body       TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_lead_notes_lead ON lead_notes (lead_id, created_at DESC);
   `);
   // Idempotent migration for existing local SQLite databases.
   const cols = db.prepare("PRAGMA table_info(leads)").all() as Array<{ name: string }>;
@@ -144,5 +163,35 @@ export const sqliteLeadStore: LeadStore = {
       n: number;
     }[];
     return { total, byStatus: Object.fromEntries(rows.map((r) => [r.status, r.n])) };
+  },
+
+  async listNotes(leadId) {
+    const rows = connect()
+      .prepare("SELECT id, lead_id, created_at, kind, author, body FROM lead_notes WHERE lead_id = ? ORDER BY created_at DESC")
+      .all(leadId) as LeadNoteRow[];
+    return rows.map(toLeadNote);
+  },
+
+  async addNote(leadId, body, opts = {}) {
+    const now = new Date().toISOString();
+    const id = newNoteId(now);
+    const kind = opts.kind ?? "note";
+    const author = opts.author ?? "Janeevan";
+    connect()
+      .prepare("INSERT INTO lead_notes (id, lead_id, created_at, kind, author, body) VALUES (?, ?, ?, ?, ?, ?)")
+      .run(id, leadId, now, kind, author, body);
+    return { id, leadId, createdAt: now, kind, author, body };
+  },
+
+  async listAllNotes() {
+    const rows = connect()
+      .prepare("SELECT id, lead_id, created_at, kind, author, body FROM lead_notes ORDER BY created_at ASC")
+      .all() as LeadNoteRow[];
+    const grouped: Record<string, LeadNote[]> = {};
+    for (const row of rows) {
+      const note = toLeadNote(row);
+      (grouped[note.leadId] ??= []).push(note);
+    }
+    return grouped;
   },
 };

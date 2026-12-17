@@ -67,6 +67,17 @@ export interface NewLead {
   marketingConsent?: boolean;
 }
 
+export type LeadNoteKind = "note" | "status";
+
+export interface LeadNote {
+  id: string;
+  leadId: string;
+  createdAt: string;
+  kind: LeadNoteKind;
+  author: string;
+  body: string;
+}
+
 export interface LeadStore {
   create(lead: NewLead): Promise<Lead>;
   list(opts?: { status?: LeadStatus; segment?: string; limit?: number }): Promise<Lead[]>;
@@ -75,6 +86,9 @@ export interface LeadStore {
   markCustomerReminded(id: string): Promise<void>;
   remove(id: string): Promise<void>;
   count(): Promise<{ total: number; byStatus: Record<string, number> }>;
+  listNotes(leadId: string): Promise<LeadNote[]>;
+  addNote(leadId: string, body: string, opts?: { kind?: LeadNoteKind; author?: string }): Promise<LeadNote>;
+  listAllNotes(): Promise<Record<string, LeadNote[]>>;
 }
 
 export { PRIVACY_VERSION };
@@ -155,6 +169,30 @@ export function toLead(row: LeadRow): Lead {
   };
 }
 
+export interface LeadNoteRow {
+  id: string;
+  lead_id: string;
+  created_at: string;
+  kind: string;
+  author: string;
+  body: string;
+}
+
+export function toLeadNote(row: LeadNoteRow): LeadNote {
+  return {
+    id: row.id,
+    leadId: row.lead_id,
+    createdAt: row.created_at,
+    kind: row.kind === "status" ? "status" : "note",
+    author: row.author || "Janeevan",
+    body: row.body,
+  };
+}
+
+export function newNoteId(now: string): string {
+  return `LN-${now.slice(0, 10).replace(/-/g, "")}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+}
+
 /**
  * Reference shown to the client and used as the primary key. Generated in the
  * application rather than the database so both drivers mint identical ids.
@@ -212,5 +250,14 @@ export const leadStore: LeadStore = {
   },
   async count() {
     return (await driver()).count();
+  },
+  async listNotes(leadId) {
+    return (await driver()).listNotes(leadId);
+  },
+  async addNote(leadId, body, opts) {
+    return (await driver()).addNote(leadId, body, opts);
+  },
+  async listAllNotes() {
+    return (await driver()).listAllNotes();
   },
 };

@@ -23,7 +23,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </Link>
             <span className="text-[0.6875rem] uppercase tracking-[0.14em] text-stone-400">Internal</span>
           </div>
-          <nav className="flex items-center gap-6 text-[0.8125rem]">
+          <nav className="flex items-center gap-6 text-[0.8125rem] print:hidden">
             <Link href="/admin/leads" className="text-stone-600 hover:text-crimson-600">
               Leads
             </Link>
