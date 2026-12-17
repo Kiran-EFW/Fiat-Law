@@ -10,29 +10,39 @@ import { audit } from "@/lib/admin-audit";
 
 const STATUSES: LeadStatus[] = ["new", "contacted", "proposal_sent", "instructed", "declined"];
 
-export async function setLeadStatus(formData: FormData) {
+export async function setLeadStatus(
+  id: string,
+  status: LeadStatus,
+): Promise<{ ok: true; status: LeadStatus } | { ok: false; error: string }> {
   await requireAdmin();
-  const id = String(formData.get("id") ?? "");
-  const status = String(formData.get("status") ?? "") as LeadStatus;
-  if (!id || !STATUSES.includes(status)) return;
-  await leadStore.setStatus(id, status);
-  // "layout", not "page": it clears the client router cache for the list *and*
-  // every /admin/leads/[id] beneath it. Revalidating the two paths separately
-  // left the other one serving a stale segment on the next soft navigation.
-  revalidatePath("/admin/leads", "layout");
+  if (!id || !STATUSES.includes(status)) {
+    return { ok: false, error: "Invalid lead or status." };
+  }
+  try {
+    await leadStore.setStatus(id, status);
+    revalidatePath("/admin/leads", "layout");
+    return { ok: true, status };
+  } catch (error) {
+    console.error("[admin] setLeadStatus failed", error);
+    return { ok: false, error: "Could not update status. Please try again." };
+  }
 }
 
-export async function deleteLead(formData: FormData) {
+export async function deleteLead(id: string): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   await requireAdmin();
-  const id = String(formData.get("id") ?? "");
-  if (!id) return;
-  await leadStore.remove(id);
-  revalidatePath("/admin/leads", "layout");
-  // Redirect to a URL carrying the erased reference rather than the bare list.
-  // Two reasons: the client router cache has no entry for it, so the list is
-  // guaranteed to render without the deleted row; and an erasure ought to be
-  // acknowledged by reference, since the record proving it happened is gone.
-  redirect(`/admin/leads?erased=${encodeURIComponent(id)}`);
+  if (!id) {
+    return { ok: false, error: "Missing lead reference." };
+  }
+  try {
+    await leadStore.remove(id);
+    // Revalidate the list page only so the detail page does not re-render into
+    // a 404 before the client navigates back to /admin/leads.
+    revalidatePath("/admin/leads");
+    return { ok: true, id };
+  } catch (error) {
+    console.error("[admin] deleteLead failed", error);
+    return { ok: false, error: "Could not delete this lead. Please try again." };
+  }
 }
 
 export async function logout() {
@@ -40,6 +50,10 @@ export async function logout() {
   // Clear on the same path the cookie was set on, or the browser keeps the
   // live one and "logs out" into a still-authenticated console.
   (await cookies()).set(ADMIN_COOKIE, "", { maxAge: 0, path: "/" });
-  audit("logout", { ip: (await headers()).get("x-forwarded-for"), userAgent: (await headers()).get("user-agent"), path: "/admin/leads" });
+  audit("logout", {
+    ip: (await headers()).get("x-forwarded-for"),
+    userAgent: (await headers()).get("user-agent"),
+    path: "/admin/leads",
+  });
   redirect("/admin/login");
 }
