@@ -40,8 +40,10 @@ const STATEMENTS = [
      source            JSONB NOT NULL DEFAULT '{}'::jsonb,
      duration_ms       BIGINT,
      marketing_consent BOOLEAN NOT NULL DEFAULT FALSE,
-     privacy_version   TEXT NOT NULL DEFAULT ''
+     privacy_version   TEXT NOT NULL DEFAULT '',
+     customer_reminded_at TEXT
    )`,
+  `ALTER TABLE leads ADD COLUMN IF NOT EXISTS customer_reminded_at TEXT`,
   // The console's default view is "highest score first, then newest", and the
   // status and position filters are the only other access paths.
   `CREATE INDEX IF NOT EXISTS idx_leads_rank    ON leads (score DESC, created_at DESC)`,

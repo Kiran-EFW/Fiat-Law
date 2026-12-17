@@ -41,12 +41,18 @@ function connect(): Database.Database {
       source            TEXT NOT NULL DEFAULT '{}',
       duration_ms       INTEGER,
       marketing_consent INTEGER NOT NULL DEFAULT 0,
-      privacy_version   TEXT NOT NULL DEFAULT ''
+      privacy_version   TEXT NOT NULL DEFAULT '',
+      customer_reminded_at TEXT
     );
     CREATE INDEX IF NOT EXISTS idx_leads_created ON leads (created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_leads_status  ON leads (status);
     CREATE INDEX IF NOT EXISTS idx_leads_segment ON leads (segment);
   `);
+  // Idempotent migration for existing local SQLite databases.
+  const cols = db.prepare("PRAGMA table_info(leads)").all() as Array<{ name: string }>;
+  if (!cols.some((c) => c.name === "customer_reminded_at")) {
+    db.exec("ALTER TABLE leads ADD COLUMN customer_reminded_at TEXT");
+  }
   return db;
 }
 
@@ -117,6 +123,13 @@ export const sqliteLeadStore: LeadStore = {
     connect()
       .prepare("UPDATE leads SET status = ?, updated_at = ? WHERE id = ?")
       .run(status, new Date().toISOString(), id);
+  },
+
+  async markCustomerReminded(id) {
+    const now = new Date().toISOString();
+    connect()
+      .prepare("UPDATE leads SET customer_reminded_at = ?, updated_at = ? WHERE id = ?")
+      .run(now, now, id);
   },
 
   async remove(id) {
