@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { LeadNote, LeadStatus } from "@/lib/leads/store";
-import { setLeadStatus, addLeadNote, deleteLead } from "../actions";
+import { setLeadStatus, addLeadNote } from "../actions";
 
 const STATUSES: { value: LeadStatus; label: string }[] = [
   { value: "new", label: "New" },
@@ -239,19 +239,25 @@ export function DeleteLeadControl({ id, name }: { id: string; name: string }) {
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
+  const [deleting, setDeleting] = useState(false);
 
-  function onConfirmDelete() {
+  async function onConfirmDelete() {
     setError(null);
-    startTransition(async () => {
-      const res = await deleteLead(id);
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/admin/leads/${encodeURIComponent(id)}`, { method: "DELETE" });
       if (!res.ok) {
-        setError(res.error);
+        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        setError(body?.error ?? "Could not delete this lead. Please try again.");
+        setDeleting(false);
         return;
       }
-      router.replace(`/admin/leads?erased=${encodeURIComponent(res.id)}`);
+      router.replace(`/admin/leads?erased=${encodeURIComponent(id)}`);
       router.refresh();
-    });
+    } catch {
+      setError("Could not reach the server. Please try again.");
+      setDeleting(false);
+    }
   }
 
   if (!confirming) {
@@ -289,15 +295,15 @@ export function DeleteLeadControl({ id, name }: { id: string; name: string }) {
       <div className="flex gap-2">
         <button
           type="button"
-          disabled={isPending}
+          disabled={deleting}
           onClick={onConfirmDelete}
           className="flex-1 bg-crimson-600 px-3 py-2 text-[0.8125rem] font-medium text-bone transition-colors hover:bg-crimson-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {isPending ? "Deleting…" : "Confirm delete"}
+          {deleting ? "Deleting…" : "Confirm delete"}
         </button>
         <button
           type="button"
-          disabled={isPending}
+          disabled={deleting}
           onClick={() => setConfirming(false)}
           className="border border-stone-300 bg-bone px-3 py-2 text-[0.8125rem] text-stone-700 transition-colors hover:border-ink hover:text-ink disabled:opacity-50"
         >
