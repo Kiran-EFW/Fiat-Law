@@ -1,0 +1,21 @@
+# Exclude everything outside website/ and all local build artifacts.
+.git
+.gitignore
+.scalix
+.claude
+library
+screenshots
+*.md
+*.csv
+*.log
+.DS_Store
+
+website/node_modules
+website/.next
+website/out
+website/*.db
+website/*.db-shm
+website/*.db-wal
+website/.env
+website/.env.*
+!website/.env.example
